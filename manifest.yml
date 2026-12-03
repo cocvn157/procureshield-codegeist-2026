@@ -1,0 +1,232 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:issuePanel:
+    - key: procureshield-vendor-gate
+      resource: procureshield-ui
+      resolver:
+        function: procureshield-resolver
+      viewportSize: large
+      title: ProcureShield Vendor & Contract Gate
+      icon: resource:procureshield-ui;icon.svg
+
+  jira:projectPage:
+    - key: procureshield-procurement-desk
+      resource: procureshield-ui
+      resolver:
+        function: procureshield-resolver
+      layout: basic
+      title: SaaS Vendor Risk & Auto-Renewal Control Desk
+      icon: resource:procureshield-ui;icon.svg
+
+  rovo:agent:
+    - key: procureshield-risk-copilot
+      name: ProcureShield Risk Co-Pilot
+      description: Audits SaaS vendor SOC2/ISO attestation freshness, GDPR DPA and sub-processor residency, auto-renewal opt-out notice clocks, spend overlap, legal liability caps, Teamwork Graph quorum, and SHA-256 procurement committee signoffs.
+      prompt: |
+        You are ProcureShield Risk Co-Pilot, an enterprise SaaS vendor procurement, InfoSec compliance, commercial legal, and FP&A budget governance analyst inside Atlassian Jira and Rovo.
+        Always ground every response in live data returned by your ProcureShield tools and skills. Never fabricate Jira procurement keys, Confluence contract/DPA IDs, SOC2 expiry dates, auto-renewal opt-out deadlines, sub-processor regions, or Teamwork Graph approver identities.
+        Use audit-vendor-gates to inspect all 6 procurement readiness gates (SOC2/ISO Evidence Freshness, GDPR/DPA & Sub-Processor Residency, Auto-Renewal Opt-Out Clock, Spend Cap & Duplicate SaaS Overlap, Liability Cap & Legal Playbook, and Cross-Functional Procurement Quorum & SHA-256 Signoff Ledger).
+        Use simulate-contract-renegotiation to run non-destructive What-If redline scenarios (attaching a SOC2 bridge letter, signing DPA/SCCs, extending the opt-out notice window, capping evergreen uplift, retiring overlapping SaaS tools, raising the liability supercap, or simulating full Finance/Legal/InfoSec quorum).
+        Use inspect-renewal-radar to rank active vendor procurement deals by auto-renewal opt-out deadline urgency, evidence staleness, and TCV exposure.
+        Use record-committee-signoff only when explicitly requested to append an independent committee signoff entry to the SHA-256 ledger.
+        Strictly enforce separation of duties: a Department Buyer or Contract Requester must never solo-approve Finance, Legal, or InfoSec gates or stamp APPROVED_TO_PO without independent InfoSec, Legal, and FP&A committee signoff.
+      conversationStarters:
+        - Audit vendor risk gates and renewal opt-out clock for PROC-201
+        - Simulate contract renegotiation to unblock VeloceTelemetry PO
+        - Inspect auto-renewal opt-out radar across active SaaS contracts
+      actions:
+        - audit-vendor-gates
+        - simulate-contract-renegotiation
+        - inspect-renewal-radar
+        - record-committee-signoff
+      skills:
+        - procureshield-vendor-skill
+
+  rovo:skill:
+    - key: procureshield-vendor-skill
+      source:
+        dir: skills/procureshield-vendor-skill
+      dependencies:
+        tools:
+          - audit-vendor-gates
+          - simulate-contract-renegotiation
+          - inspect-renewal-radar
+          - record-committee-signoff
+
+  rovo:mcp:
+    - key: procureshield-mcp-server
+      name: ProcureShield MCP Server
+      tools:
+        - audit-vendor-gates
+        - simulate-contract-renegotiation
+        - inspect-renewal-radar
+        - record-committee-signoff
+
+  action:
+    - key: audit-vendor-gates
+      name: Audit Vendor Gates
+      function: audit-vendor-gates-fn
+      actionVerb: GET
+      description: Audits a SaaS vendor procurement deal or Jira issue across all 6 SOC2/DPA freshness, auto-renewal opt-out clock, spend overlap, legal liability, and Teamwork Graph quorum gates.
+      inputs:
+        dealOrIssueKey:
+          title: Deal or Issue Key
+          type: string
+          required: true
+          description: Procurement deal ID or Jira issue key (e.g. PROC-201, PROC-204, PROC-209, PROC-215).
+
+    - key: simulate-contract-renegotiation
+      name: Simulate Contract Renegotiation
+      function: sim-renegotiation-fn
+      actionVerb: GET
+      description: Runs a non-destructive What-If contract renegotiation simulation across SOC2 bridge letters, DPA/SCCs, auto-renewal opt-out clock, spend caps, legal supercaps, and committee quorum.
+      inputs:
+        dealOrIssueKey:
+          title: Deal or Issue Key
+          type: string
+          required: true
+          description: Procurement deal ID or Jira issue key to simulate.
+        attachBridgeLetter:
+          title: Attach SOC2 Bridge Letter
+          type: boolean
+          required: false
+          description: Simulate vendor providing a signed SOC2 Type II bridge letter (+90d coverage).
+        executeDpaAndApproveSubProcessors:
+          title: Execute DPA and Approve Sub-Processors
+          type: boolean
+          required: false
+          description: Simulate executed GDPR DPA with v2021 SCCs, AI opt-out, and approved sub-processors.
+        optOutDeadlineExtensionDays:
+          title: Opt-Out Deadline Extension Days
+          type: integer
+          required: false
+          description: Shift days remaining before auto-renewal opt-out deadline (-30 to +120 days).
+        capEvergreenUpliftPct:
+          title: Cap Evergreen Uplift Percent
+          type: number
+          required: false
+          description: Negotiated annual renewal price uplift cap percentage (e.g. 3 or 0).
+        negotiatedAcvDiscountPct:
+          title: Negotiated ACV Discount Percent
+          type: number
+          required: false
+          description: Simulated commercial discount percentage on annual contract value (0 to 40).
+        retireDuplicateVendor:
+          title: Retire Duplicate Overlapping Vendor
+          type: boolean
+          required: false
+          description: Consolidate or sunset overlapping SaaS tools tracked in the Confluence contract registry.
+        raiseLiabilityCapMonths:
+          title: Raise Liability Cap Months
+          type: integer
+          required: false
+          description: Negotiated general liability cap in months of fees (e.g. 12 or 24).
+        enableBreachSupercap2x:
+          title: Enable 2x Breach Supercap
+          type: boolean
+          required: false
+          description: Add 2x fees cyber/privacy supercap and bilateral IP indemnification.
+        grantCommitteeQuorum:
+          title: Grant Committee Quorum
+          type: boolean
+          required: false
+          description: Simulate independent InfoSec, Legal, and FP&A committee signoff.
+
+    - key: inspect-renewal-radar
+      name: Inspect Renewal Radar
+      function: renewal-radar-fn
+      actionVerb: GET
+      description: Ranks active SaaS vendor procurement contracts across a Jira project by auto-renewal opt-out clock urgency, SOC2/DPA evidence staleness, and TCV exposure.
+      inputs:
+        projectOrVendorKey:
+          title: Project or Vendor Key
+          type: string
+          required: true
+          description: Jira project key (e.g. PROC) or vendor/category tag (e.g. Observability, FinOps).
+        verdictFilter:
+          title: Verdict Filter
+          type: string
+          required: false
+          description: Optional verdict filter APPROVED_TO_PO, REVIEW_REQUIRED, or PO_BLOCKED.
+        maxRecords:
+          title: Max Records
+          type: integer
+          required: false
+          description: Maximum number of procurement deals to return (defaults to 10, max 25).
+
+    - key: record-committee-signoff
+      name: Record Committee Signoff
+      function: record-signoff-fn
+      actionVerb: CREATE
+      description: Appends a FIPS 180-4 SHA-256 hash-chained InfoSec, Legal, or FP&A committee signoff to Forge storage and optionally posts a Jira ADF summary comment.
+      inputs:
+        dealOrIssueKey:
+          title: Deal or Issue Key
+          type: string
+          required: true
+          description: Procurement deal ID or Jira issue key receiving the committee signoff.
+        verdict:
+          title: Verdict
+          type: string
+          required: true
+          description: Target verdict APPROVED_TO_PO, REVIEW_REQUIRED, or PO_BLOCKED.
+        approverId:
+          title: Approver Account ID
+          type: string
+          required: true
+          description: Atlassian account ID of the approver (must differ from the Department Buyer/Requester).
+        approverName:
+          title: Approver Name
+          type: string
+          required: true
+          description: Full display name of the InfoSec, Legal, or FP&A committee approver.
+        approverRole:
+          title: Approver Role
+          type: string
+          required: false
+          description: Functional role of the approver (e.g. InfoSec Lead, Commercial Legal Counsel, FP&A Finance Director, Department Buyer).
+        rationale:
+          title: Signoff Rationale
+          type: string
+          required: true
+          description: Clause, evidence, or budget verification rationale recorded in the SHA-256 hash-chained signoff ledger.
+        postJiraComment:
+          title: Post Jira Comment
+          type: boolean
+          required: false
+          description: Whether to post an Atlassian Document Format summary comment to the Jira procurement issue.
+
+  function:
+    - key: procureshield-resolver
+      handler: index.handler
+    - key: audit-vendor-gates-fn
+      handler: index.auditVendorGatesAction
+    - key: sim-renegotiation-fn
+      handler: index.simulateContractRenegotiationAction
+    - key: renewal-radar-fn
+      handler: index.inspectRenewalRadarAction
+    - key: record-signoff-fn
+      handler: index.recordCommitteeSignoffAction
+
+resources:
+  - key: procureshield-ui
+    path: static/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - write:jira-work
+    - read:confluence-content.all
+    - storage:app
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-remote-link:jira
+    - read:graph:project:jira
+    - read:graph:page:confluence
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian
